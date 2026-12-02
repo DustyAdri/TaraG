@@ -1,63 +1,125 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { api, errorMessage } from "../lib/api";
+import type { User } from "../lib/fundTypes";
 
-/** Figure 1: mock login. Any username and password signs in; real accounts are future work. */
-export function LoginPage({ onLogin }: { onLogin: () => void }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+type Mode = "login" | "signup";
+
+/** Figure 1: log in or create an account over the landscape. */
+export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
+  const [mode, setMode] = useState<Mode>("login");
+  const [form, setForm] = useState({ name: "", username: "", email: "", password: "", confirm: "" });
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const switchMode = () => {
+    setMode((m) => (m === "login" ? "signup" : "login"));
+    setMessage("");
+  };
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !password) {
+    if (busy) return;
+    if (!form.username.trim() || !form.password) {
       setMessage("Please enter your username and password.");
       return;
     }
-    onLogin();
+    if (mode === "signup") {
+      if (!form.name.trim() || !form.email.trim()) {
+        setMessage("Please fill in every field.");
+        return;
+      }
+      if (form.password !== form.confirm) {
+        setMessage("The passwords don't match.");
+        return;
+      }
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const user =
+        mode === "login"
+          ? await api.login(form.username.trim(), form.password)
+          : await api.signup({
+              name: form.name.trim(),
+              username: form.username.trim(),
+              email: form.email.trim(),
+              password: form.password,
+            });
+      onLogin(user);
+    } catch (err) {
+      setMessage(errorMessage(err));
+      setBusy(false);
+    }
   };
+
+  const signup = mode === "signup";
 
   return (
     <div className="login-page">
       <LoginScenery />
-      <form className="login-card" onSubmit={submit} noValidate>
+      <form className="login-card" onSubmit={submit} noValidate aria-busy={busy}>
         <h1 className="login-title">TaraG!</h1>
-        <label className="sr-only" htmlFor="login-username">
-          Username
-        </label>
-        <input
-          id="login-username"
-          className="login-input"
-          placeholder="Username"
-          autoComplete="username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <label className="sr-only" htmlFor="login-password">
-          Password
-        </label>
-        <input
+        {signup && (
+          <>
+            <Field id="signup-name" label="Full name" autoComplete="name" value={form.name} onChange={set("name")} />
+            <Field
+              id="signup-email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={set("email")}
+            />
+          </>
+        )}
+        <Field id="login-username" label="Username" autoComplete="username" value={form.username} onChange={set("username")} />
+        <Field
           id="login-password"
-          className="login-input"
+          label="Password"
           type="password"
-          placeholder="Password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          autoComplete={signup ? "new-password" : "current-password"}
+          value={form.password}
+          onChange={set("password")}
         />
+        {signup && (
+          <Field
+            id="signup-confirm"
+            label="Confirm password"
+            type="password"
+            autoComplete="new-password"
+            value={form.confirm}
+            onChange={set("confirm")}
+          />
+        )}
         <p className="login-message" role="alert">
           {message}
         </p>
-        <button type="submit" className="login-button">
-          Login
+        <button type="submit" className="login-button" disabled={busy}>
+          {busy ? "Please wait…" : signup ? "Create account" : "Login"}
         </button>
-        <button
-          type="button"
-          className="login-link"
-          onClick={() => setMessage("Sign-up is coming soon. For this demo, any username and password works.")}
-        >
-          Sign up here!
+        <button type="button" className="login-link" onClick={switchMode}>
+          {signup ? "Have an account? Log in" : "Sign up here!"}
         </button>
       </form>
     </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  ...rest
+}: { id: string; label: string } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} className="login-input" placeholder={label} {...rest} />
+    </>
   );
 }
 
