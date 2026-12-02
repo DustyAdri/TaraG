@@ -1,0 +1,266 @@
+/* Dialogs, forms and small controls used by the fund features. */
+
+/* Dialog */
+.modal {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.modal.wide {
+  width: min(600px, calc(100vw - 32px));
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.modal-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.modal-head h2 {
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+/* Tabs (Create / Join) */
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--inner);
+  border: 1px solid var(--inner-border);
+}
+.tabs button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  background: var(--btn);
+  color: var(--btn-text);
+}
+
+/* Forms */
+.form {
+  display: grid;
+  gap: 0.9rem;
+}
+.form .field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+@media (max-width: 420px) {
+  .field-pair {
+    grid-template-columns: 1fr;
+  }
+}
+.form input,
+.form select,
+.member-admin-list select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.45rem 0.8rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  color-scheme: light dark;
+}
+.form input:focus,
+.form select:focus,
+.member-admin-list select:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.code-input {
+  letter-spacing: 0.2em;
+  text-align: center;
+  font-size: 1.2rem !important;
+}
+.form-message {
+  min-height: 1em;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+.form-message:empty {
+  display: none;
+}
+
+/* Buttons */
+.btn-small {
+  min-height: 32px;
+  padding: 0.25rem 0.85rem;
+  font-size: 0.8rem;
+}
+.btn-danger {
+  background: var(--danger);
+  color: #3b0a07;
+}
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.danger-text {
+  color: var(--danger);
+  border-color: transparent;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.modal .button-row {
+  justify-content: flex-end;
+}
+
+/* Group code (tap to copy) */
+.code-button {
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: 0.04em;
+  cursor: copy;
+}
+.code-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .code-button {
+    margin-left: 0;
+  }
+}
+
+/* History and member admin lists */
+.history-list,
+.member-admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+.history-list li {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr auto 5.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  background: var(--inner);
+}
+.history-date {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.member-admin-list li {
+  display: grid;
+  grid-template-columns: 1fr 9rem 6rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  background: var(--inner);
+}
+.member-admin-list .btn {
+  justify-self: end;
+}
+.row-note {
+  grid-column: 1 / -1;
+}
+@media (max-width: 520px) {
+  .history-list li {
+    grid-template-columns: 1fr auto;
+  }
+  .history-date {
+    grid-column: 1 / -1;
+  }
+  .member-admin-list li {
+    grid-template-columns: 1fr auto;
+  }
+  .member-admin-list li > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Notifications */
+.notif-wrap {
+  position: relative;
+}
+.notif-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--date);
+}
+.notif-panel {
+  position: fixed;
+  z-index: 60;
+  padding: 1rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.notif-panel .eyebrow {
+  margin-bottom: 0.5rem;
+}
+.notif-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.notif-panel a {
+  display: block;
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  background: var(--inner);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.notif-panel a:hover {
+  background: var(--sidebar-active);
+}
+
+/* Calendar events are links to their fund. */
+a.event {
+  text-decoration: none;
+}
+a.event:hover {
+  filter: brightness(1.1);
+}

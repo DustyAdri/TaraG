@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppLayout } from "./components/AppLayout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { api, setUnauthorizedHandler } from "./lib/api";
+import type { User } from "./lib/fundTypes";
 import { navigate, useRoute, type Route } from "./lib/router";
+import { SessionProvider } from "./lib/session";
 import { useTheme } from "./lib/theme";
 import { CalendarPage } from "./pages/CalendarPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -9,24 +12,6 @@ import { FundsPage } from "./pages/FundsPage";
 import { GroupsPage } from "./pages/GroupsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlannerPage } from "./pages/PlannerPage";
-
-// Mock sign-in only: real accounts are future work.
-const SESSION_KEY = "tarag.signedIn";
-const readSession = () => {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-const writeSession = (on: boolean) => {
-  try {
-    if (on) sessionStorage.setItem(SESSION_KEY, "1");
-    else sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* storage blocked */
-  }
-};
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
@@ -55,43 +40,50 @@ function Page({ route }: { route: Route }) {
 
 export function App() {
   const route = useRoute();
-  const [signedIn, setSignedIn] = useState(readSession);
+  // undefined while we ask the server who is signed in.
+  const [user, setUser] = useState<User | null | undefined>(undefined);
   const [theme, setTheme] = useTheme();
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    api.me().then(setUser, () => setUser(null));
+  }, []);
 
   // Signed-out visitors go to the login page; signed-in ones skip it.
   useEffect(() => {
-    if (!signedIn && route.name !== "login") navigate("/login");
-    if (signedIn && route.name === "login") navigate("/dashboard");
-  }, [signedIn, route.name]);
+    if (user === undefined) return;
+    if (!user && route.name !== "login") navigate("/login");
+    if (user && route.name === "login") navigate("/dashboard");
+  }, [user, route.name]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.name]);
 
-  if (!signedIn || route.name === "login") {
+  const logout = useCallback(() => {
+    api.logout().catch(() => {});
+    setUser(null);
+  }, []);
+
+  if (user === undefined) {
     return (
-      <LoginPage
-        onLogin={() => {
-          writeSession(true);
-          setSignedIn(true);
-        }}
-      />
+      <div className="boot-screen" role="status">
+        TaraG!
+      </div>
     );
   }
 
+  if (!user || route.name === "login") {
+    return <LoginPage onLogin={setUser} />;
+  }
+
   return (
-    <AppLayout
-      route={route}
-      theme={theme}
-      onThemeChange={setTheme}
-      onLogout={() => {
-        writeSession(false);
-        setSignedIn(false);
-      }}
-    >
-      <ErrorBoundary resetKey={window.location.hash}>
-        <Page route={route} />
-      </ErrorBoundary>
-    </AppLayout>
+    <SessionProvider user={user} logout={logout}>
+      <AppLayout route={route} theme={theme} onThemeChange={setTheme} onLogout={logout}>
+        <ErrorBoundary resetKey={window.location.hash}>
+          <Page route={route} />
+        </ErrorBoundary>
+      </AppLayout>
+    </SessionProvider>
   );
 }

@@ -1,6 +1,28 @@
 import { useMemo, useState } from "react";
 import { formatDayLine, isSameDay, toISO } from "../lib/format";
-import { calendarEvents } from "../lib/mockData";
+import type { FundSummary } from "../lib/fundTypes";
+import { paymentDates } from "../lib/schedule";
+import { useSession } from "../lib/session";
+
+interface CalendarEvent {
+  date: string; // ISO
+  label: string;
+  kind: "payment" | "trip";
+  fundId: number;
+}
+
+/** Each fund's scheduled payment dates, plus its trip date. */
+function buildEvents(funds: FundSummary[]): CalendarEvent[] {
+  const events: CalendarEvent[] = [];
+  for (const f of funds) {
+    const shortName = f.name.charAt(0) + f.name.slice(1).toLowerCase();
+    for (const date of paymentDates(f.startDate, f.frequency, f.targetDate)) {
+      events.push({ date, label: `Payment for ${shortName}`, kind: "payment", fundId: f.id });
+    }
+    events.push({ date: f.targetDate, label: `${shortName} trip!`, kind: "trip", fundId: f.id });
+  }
+  return events;
+}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = [
@@ -17,14 +39,15 @@ function monthGrid(year: number, month: number): Date[] {
 
 export function CalendarPage() {
   const today = new Date();
+  const { funds } = useSession();
   const [view, setView] = useState({ year: today.getFullYear(), month: today.getMonth() });
 
   const days = useMemo(() => monthGrid(view.year, view.month), [view]);
   const eventsByDay = useMemo(() => {
-    const map = new Map<string, typeof calendarEvents>();
-    for (const e of calendarEvents) map.set(e.date, [...(map.get(e.date) ?? []), e]);
+    const map = new Map<string, CalendarEvent[]>();
+    for (const e of buildEvents(funds ?? [])) map.set(e.date, [...(map.get(e.date) ?? []), e]);
     return map;
-  }, []);
+  }, [funds]);
 
   const shiftMonth = (delta: number) =>
     setView(({ year, month }) => {
@@ -36,6 +59,11 @@ export function CalendarPage() {
   return (
     <div className="page">
       <p className="muted">{formatDayLine(today)}</p>
+      {funds?.length === 0 && (
+        <p className="tiny muted">
+          Payment dates and trips show up here once you <a href="#/groups">create or join a fund</a>.
+        </p>
+      )}
 
       <section className="calendar card" aria-label={`${MONTHS[view.month]} ${view.year}`}>
         <header className="calendar-head">
@@ -82,9 +110,9 @@ export function CalendarPage() {
                   >
                     <span className="day-number">{d.getDate()}</span>
                     {events.map((e) => (
-                      <span key={e.label} className={`event ${e.kind}`}>
+                      <a key={`${e.fundId}-${e.kind}`} className={`event ${e.kind}`} href={`#/funds/${e.fundId}`}>
                         {e.label}
-                      </span>
+                      </a>
                     ))}
                   </div>
                 );

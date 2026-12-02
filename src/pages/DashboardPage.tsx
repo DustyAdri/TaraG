@@ -1,7 +1,8 @@
-import { ComingSoonButton } from "../components/ComingSoonButton";
+import { useState } from "react";
 import { CalendarClockIcon, PlusCircleIcon, UsersIcon } from "../components/Icons";
+import { StartFundModal, type StartMode } from "../components/StartFundModal";
 import { formatDayLine, greeting } from "../lib/format";
-import { currentUser } from "../lib/mockData";
+import { firstName, useSession } from "../lib/session";
 
 const STEPS = [
   {
@@ -23,11 +24,13 @@ const STEPS = [
 
 export function DashboardPage() {
   const now = new Date();
+  const { user } = useSession();
+  const [start, setStart] = useState<StartMode | null>(null);
   return (
     <div className="page">
       <header className="page-header">
         <h1 className="greeting">
-          {greeting(now)}, {currentUser.firstName}!
+          {greeting(now)}, {firstName(user.name)}!
         </h1>
         <p className="muted">{formatDayLine(now)}</p>
       </header>
@@ -44,13 +47,17 @@ export function DashboardPage() {
             <p className="tiny muted">
               Start your own personal or group sinking fund! Invite friends with a group code later.
             </p>
-            <ComingSoonButton className="btn btn-primary btn-block">Create fund</ComingSoonButton>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => setStart("create")}>
+              Create fund
+            </button>
           </div>
           <div className="inner-card action-card">
             <UsersIcon size={30} />
             <h3>Join a group sinking fund</h3>
             <p className="tiny muted">Ask your barkada's fund admin for the group code!</p>
-            <ComingSoonButton className="btn btn-primary btn-block">Enter group code</ComingSoonButton>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => setStart("join")}>
+              Enter group code
+            </button>
           </div>
         </div>
       </section>
@@ -81,6 +88,8 @@ export function DashboardPage() {
           </span>
         </span>
       </a>
+
+      <StartFundModal mode={start} onModeChange={setStart} onClose={() => setStart(null)} />
     </div>
   );
 }

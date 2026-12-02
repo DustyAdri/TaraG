@@ -9,6 +9,7 @@ import "./styles/layout.css";
 import "./styles/pages.css";
 import "./styles/planner.css";
 import "./styles/login.css";
+import "./styles/app.css";
 
 const elem = document.getElementById("root")!;
 const app = (

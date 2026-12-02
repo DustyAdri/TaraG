@@ -1,8 +1,9 @@
 import type { ComponentType } from "react";
-import { currentUser } from "../lib/mockData";
+import { initials, useSession } from "../lib/session";
 import type { Route } from "../lib/router";
 import type { Theme } from "../lib/theme";
-import { BellIcon, CalendarIcon, DashboardIcon, FundsIcon, GroupsIcon, LogoutIcon } from "./Icons";
+import { CalendarIcon, DashboardIcon, FundsIcon, GroupsIcon, LogoutIcon } from "./Icons";
+import { Notifications } from "./Notifications";
 
 const NAV: { name: Route["name"]; href: string; label: string; Icon: ComponentType<{ size?: number }> }[] = [
   { name: "dashboard", href: "#/dashboard", label: "Dashboard", Icon: DashboardIcon },
@@ -22,6 +23,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ route, theme, onThemeChange, onNavigate, onLogout }: SidebarProps) {
+  const { user } = useSession();
   return (
     <aside className="sidebar" id="sidebar">
       <a className="brand" href="#/dashboard" onClick={onNavigate}>
@@ -54,11 +56,11 @@ export function Sidebar({ route, theme, onThemeChange, onNavigate, onLogout }: S
       <div className="sidebar-footer">
         <div className="user-chip">
           <span className="avatar" aria-hidden="true">
-            {currentUser.initials}
+            {initials(user.name)}
           </span>
           <span className="user-text">
-            <span className="user-name">{currentUser.name}</span>
-            <span className="user-email">{currentUser.email}</span>
+            <span className="user-name">{user.name}</span>
+            <span className="user-email">{user.email}</span>
           </span>
         </div>
 
@@ -78,9 +80,7 @@ export function Sidebar({ route, theme, onThemeChange, onNavigate, onLogout }: S
         </div>
 
         <div className="sidebar-actions">
-          <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
-            <BellIcon size={16} />
-          </button>
+          <Notifications onNavigate={onNavigate} />
           <button type="button" className="icon-btn" aria-label="Log out" title="Log out" onClick={onLogout}>
             <LogoutIcon size={16} />
           </button>
