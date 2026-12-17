@@ -22,7 +22,7 @@ export function FundsPage({ id }: { id?: string }) {
   const { funds } = useSession();
   const [start, setStart] = useState<StartMode | null>(null);
 
-  if (id) return <FundView key={id} id={Number(id)} />;
+  if (id) return <FundView key={id} id={id} />;
   if (funds === null)
     return (
       <p className="muted" role="status">
@@ -51,7 +51,7 @@ export function FundsPage({ id }: { id?: string }) {
 
 type Dialog = "contribute" | "history" | "target" | "kick" | "roles" | "quota" | "leave";
 
-function FundView({ id }: { id: number }) {
+function FundView({ id }: { id: string }) {
   const { user, reloadFunds } = useSession();
   const [fund, setFund] = useState<FundDetail | null>(null);
   const [error, setError] = useState<{ notFound: boolean; message: string } | null>(null);
@@ -68,7 +68,7 @@ function FundView({ id }: { id: number }) {
   }, [id]);
 
   useEffect(() => {
-    if (Number.isSafeInteger(id) && id > 0) void load();
+    if (id.length > 0) void load();
     else setError({ notFound: true, message: "" });
   }, [id, load]);
 

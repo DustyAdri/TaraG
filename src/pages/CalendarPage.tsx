@@ -8,7 +8,7 @@ interface CalendarEvent {
   date: string; // ISO
   label: string;
   kind: "payment" | "trip";
-  fundId: number;
+  fundId: string;
 }
 
 /** Each fund's scheduled payment dates, plus its trip date. */

@@ -71,7 +71,7 @@ export function AddContributionModal({ fund, open, onClose, onChanged }: ModalPr
         {forOthers && (
           <label className="field">
             <span>Paid by</span>
-            <select value={memberId} onChange={(e) => setMemberId(Number(e.target.value))}>
+            <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
               {fund.members.map((m) => (
                 <option key={m.userId} value={m.userId}>
                   {m.userId === user.id ? `${m.name} (you)` : m.name}

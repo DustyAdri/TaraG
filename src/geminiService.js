@@ -9,14 +9,6 @@ function getClient() {
 
 const BUFFER_CATEGORY = /misc|contingency|buffer|emergency/i;
 
-/**
- * LLMs are unreliable at arithmetic, so the server recomputes the totals
- * from the model's own line items instead of trusting its numbers.
- * - estimated_total_cost = base expenses + recommended_misc_buffer
- * - weekly_savings_target_per_person = (total - current savings) / people / weeks
- * Breakdown rows that are themselves the buffer are excluded from the base,
- * so the buffer is never counted twice.
- */
 export function verifyPlanMath(plan, tripData) {
   if (plan.financial_health_status === 'Out of Scope') return plan;
 

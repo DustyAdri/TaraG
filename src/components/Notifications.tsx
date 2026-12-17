@@ -7,7 +7,7 @@ import { BellIcon } from "./Icons";
 
 interface Reminder {
   key: string;
-  fundId: number;
+  fundId: string;
   text: string;
   when: string;
 }

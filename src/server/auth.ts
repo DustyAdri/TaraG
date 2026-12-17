@@ -2,8 +2,8 @@
 // Passwords are hashed with Bun.password (argon2id). The session lives in an
 // HttpOnly cookie, so page scripts can never read it.
 import type { User } from "../lib/fundTypes";
-import { db } from "./db";
-import { fail, ok, readJson, route, type ApiRequest } from "./http";
+import { db, nowISO, sessions, usernames, users } from "./db";
+import { fail, HttpError, ok, readJson, route, type ApiRequest } from "./http";
 
 const COOKIE = "tarag_session";
 const SESSION_DAYS = 30;
@@ -29,40 +29,36 @@ function sessionCookie(token: string, maxAgeSeconds: number): string {
   return `${COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
 }
 
-const findSession = db.query<User & { expires_at: number }, [string]>(`
-  SELECT u.id, u.username, u.name, u.email, s.expires_at
-  FROM sessions s JOIN users u ON u.id = s.user_id
-  WHERE s.token_hash = ?
-`);
-
-export function getSessionUser(req: Request): User | null {
+export async function getSessionUser(req: Request): Promise<User | null> {
   const token = readCookie(req, COOKIE);
   if (!token) return null;
-  const row = findSession.get(sha256(token));
-  if (!row) return null;
-  if (row.expires_at < Date.now()) {
-    db.run("DELETE FROM sessions WHERE token_hash = ?", [sha256(token)]);
+  const ref = sessions.doc(sha256(token));
+  const session = await ref.get();
+  if (!session.exists) return null;
+  const { userId, expiresAt } = session.data() as { userId: string; expiresAt: number };
+  if (expiresAt < Date.now()) {
+    await ref.delete();
     return null;
   }
-  const { expires_at: _expires, ...user } = row;
-  return user;
+  const u = await users.doc(userId).get();
+  if (!u.exists) return null;
+  const { username, name, email } = u.data()!;
+  return { id: u.id, username, name, email };
 }
 
-function startSession(userId: number): string {
-  db.run("DELETE FROM sessions WHERE expires_at < ?", [Date.now()]);
+async function startSession(userId: string): Promise<string> {
+  // Tidy up this user's expired sessions (single-field query, no composite index needed).
+  const old = await sessions.where("userId", "==", userId).get();
+  await Promise.all(old.docs.filter((d) => d.data().expiresAt < Date.now()).map((d) => d.ref.delete()));
   const token = newToken();
-  db.run("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)", [
-    sha256(token),
-    userId,
-    Date.now() + SESSION_MS,
-  ]);
+  await sessions.doc(sha256(token)).set({ userId, expiresAt: Date.now() + SESSION_MS });
   return sessionCookie(token, SESSION_DAYS * 24 * 60 * 60);
 }
 
 /** Like `route`, but the request must come from a signed-in user. */
 export const authed = (handler: (req: ApiRequest, user: User) => Response | Promise<Response>) =>
-  route((req) => {
-    const user = getSessionUser(req);
+  route(async (req) => {
+    const user = await getSessionUser(req);
     if (!user) fail(401, "Please log in again.");
     return handler(req, user!);
   });
@@ -114,16 +110,25 @@ export const signup = route(async (req) => {
   if (!EMAIL.test(email) || email.length > 120) fail(400, "Enter a valid email address.");
   if (password.length < 8 || password.length > 200) fail(400, "Passwords need at least 8 characters.");
 
-  if (db.query("SELECT 1 FROM users WHERE username = ?").get(username)) fail(409, "That username is taken.");
-
   const hash = await Bun.password.hash(password);
-  const user = db
-    .query<User, [string, string, string, string]>(
-      "INSERT INTO users (username, name, email, password_hash) VALUES (?, ?, ?, ?) RETURNING id, username, name, email",
-    )
-    .get(username, name, email, hash)!;
+  const userRef = users.doc();
+  const nameRef = usernames.doc(username.toLowerCase());
+  // The usernames doc is the uniqueness lock, checked and written in one transaction.
+  await db.runTransaction(async (tx) => {
+    if ((await tx.get(nameRef)).exists) throw new HttpError(409, "That username is taken.");
+    tx.create(nameRef, { userId: userRef.id });
+    tx.create(userRef, {
+      username,
+      usernameLower: username.toLowerCase(),
+      name,
+      email,
+      passwordHash: hash,
+      createdAt: nowISO(),
+    });
+  });
 
-  return ok({ user }, { status: 201, headers: { "Set-Cookie": startSession(user.id) } });
+  const user: User = { id: userRef.id, username, name, email };
+  return ok({ user }, { status: 201, headers: { "Set-Cookie": await startSession(user.id) } });
 });
 
 export const login = route(async (req) => {
@@ -135,31 +140,29 @@ export const login = route(async (req) => {
   const key = username.toLowerCase();
   if (tooManyFailures(key)) fail(429, "Too many tries. Please wait 15 minutes and try again.");
 
-  const row = db
-    .query<User & { password_hash: string }, [string]>(
-      "SELECT id, username, name, email, password_hash FROM users WHERE username = ?",
-    )
-    .get(username);
+  const nameDoc = await usernames.doc(key).get();
+  const userDoc = nameDoc.exists ? await users.doc(nameDoc.data()!.userId).get() : null;
+  const row = userDoc?.exists ? userDoc.data()! : null;
 
-  const valid = await Bun.password.verify(password, row?.password_hash ?? (await getDummyHash()));
+  const valid = await Bun.password.verify(password, row?.passwordHash ?? (await getDummyHash()));
   if (!row || !valid) {
     recordFailure(key);
     fail(401, "Wrong username or password.");
   }
   failures.delete(key);
 
-  const { password_hash: _hash, ...user } = row!;
-  return ok({ user }, { headers: { "Set-Cookie": startSession(user.id) } });
+  const user: User = { id: userDoc!.id, username: row!.username, name: row!.name, email: row!.email };
+  return ok({ user }, { headers: { "Set-Cookie": await startSession(user.id) } });
 });
 
-export const logout = route((req) => {
+export const logout = route(async (req) => {
   const token = readCookie(req, COOKIE);
-  if (token) db.run("DELETE FROM sessions WHERE token_hash = ?", [sha256(token)]);
+  if (token) await sessions.doc(sha256(token)).delete();
   return ok({ ok: true }, { headers: { "Set-Cookie": sessionCookie("", 0) } });
 });
 
-export const me = route((req) => {
-  const user = getSessionUser(req);
+export const me = route(async (req) => {
+  const user = await getSessionUser(req);
   if (!user) fail(401, "Not logged in.");
   return ok({ user });
 });

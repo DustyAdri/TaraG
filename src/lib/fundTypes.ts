@@ -7,7 +7,7 @@ export const ROLES: Role[] = ["Owner", "Admin", "Treasurer", "Member"];
 export const FREQUENCIES: Frequency[] = ["Weekly", "Monthly"];
 
 export interface User {
-  id: number;
+  id: string;
   username: string;
   name: string;
   email: string;
@@ -15,7 +15,7 @@ export interface User {
 
 /** One fund as shown on the Groups page, the calendar and in reminders. */
 export interface FundSummary {
-  id: number;
+  id: string;
   name: string;
   code: string;
   quota: number;
@@ -33,7 +33,7 @@ export interface FundSummary {
 }
 
 export interface FundMember {
-  userId: number;
+  userId: string;
   name: string;
   username: string;
   role: Role;
@@ -41,8 +41,8 @@ export interface FundMember {
 }
 
 export interface Contribution {
-  id: number;
-  userId: number;
+  id: string;
+  userId: string;
   name: string;
   amount: number;
   createdAt: string; // ISO timestamp (UTC)

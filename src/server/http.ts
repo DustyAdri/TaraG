@@ -48,9 +48,8 @@ export const route =
 
 export const ok = (data: unknown = { ok: true }, init?: ResponseInit) => Response.json(data, init);
 
-/** Parses a numeric route parameter like :id. */
-export function idParam(value: string | undefined): number {
-  const n = Number(value);
-  if (!Number.isSafeInteger(n) || n <= 0) fail(404, "Not found.");
-  return n;
+/** Validates a route parameter like :id (Firestore ids are short letters/digits). */
+export function idParam(value: string | undefined): string {
+  if (!value || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) fail(404, "Not found.");
+  return value!;
 }

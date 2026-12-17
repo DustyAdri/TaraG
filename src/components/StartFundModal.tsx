@@ -58,7 +58,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
     if (!form.targetDate) return setError("Pick the trip's target date.");
     if (form.targetDate <= form.startDate) return setError("The target date has to be after the first contribution.");
 
-    let id = 0;
+    let id = "";
     const done = await run(async () => {
       id = await api.createFund({ ...form, name: form.name.trim(), quota });
       await reloadFunds();
@@ -123,7 +123,7 @@ function JoinForm({ onDone }: { onDone: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!code.trim()) return setError("Enter the group code.");
-    let id = 0;
+    let id = "";
     const done = await run(async () => {
       id = await api.joinFund(code.trim());
       await reloadFunds();

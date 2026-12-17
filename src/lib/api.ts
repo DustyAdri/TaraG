@@ -61,19 +61,19 @@ export const api = {
   logout: () => request("POST", "/api/auth/logout"),
 
   funds: () => request<{ funds: FundSummary[] }>("GET", "/api/funds").then((r) => r.funds),
-  fund: (id: number) => request<{ fund: FundDetail }>("GET", `/api/funds/${id}`).then((r) => r.fund),
-  createFund: (data: NewFund) => request<{ id: number }>("POST", "/api/funds", data).then((r) => r.id),
-  joinFund: (code: string) => request<{ id: number }>("POST", "/api/funds/join", { code }).then((r) => r.id),
-  updateFund: (id: number, data: { quota?: number; targetDate?: string }) =>
+  fund: (id: string) => request<{ fund: FundDetail }>("GET", `/api/funds/${id}`).then((r) => r.fund),
+  createFund: (data: NewFund) => request<{ id: string }>("POST", "/api/funds", data).then((r) => r.id),
+  joinFund: (code: string) => request<{ id: string }>("POST", "/api/funds/join", { code }).then((r) => r.id),
+  updateFund: (id: string, data: { quota?: number; targetDate?: string }) =>
     request("PATCH", `/api/funds/${id}`, data),
-  deleteFund: (id: number) => request("DELETE", `/api/funds/${id}`),
-  leaveFund: (id: number) => request("POST", `/api/funds/${id}/leave`),
-  addContribution: (id: number, amount: number, userId?: number) =>
+  deleteFund: (id: string) => request("DELETE", `/api/funds/${id}`),
+  leaveFund: (id: string) => request("POST", `/api/funds/${id}/leave`),
+  addContribution: (id: string, amount: number, userId?: string) =>
     request("POST", `/api/funds/${id}/contributions`, { amount, userId }),
-  deleteContribution: (id: number, contributionId: number) =>
+  deleteContribution: (id: string, contributionId: string) =>
     request("DELETE", `/api/funds/${id}/contributions/${contributionId}`),
-  setRole: (id: number, userId: number, role: Role) => request("PATCH", `/api/funds/${id}/members/${userId}`, { role }),
-  kick: (id: number, userId: number) => request("DELETE", `/api/funds/${id}/members/${userId}`),
+  setRole: (id: string, userId: string, role: Role) => request("PATCH", `/api/funds/${id}/members/${userId}`, { role }),
+  kick: (id: string, userId: string) => request("DELETE", `/api/funds/${id}/members/${userId}`),
 };
 
 export const errorMessage = (err: unknown) =>

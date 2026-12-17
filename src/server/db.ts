@@ -1,68 +1,62 @@
-// SQLite database (built into Bun, no extra install). One file: data/tarag.db,
-// or the path in TARAG_DB (use ":memory:" for a throwaway database).
-import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+// Firebase Cloud Firestore (via the Admin SDK, server-side only).
+//
+// Credentials, first match wins:
+//   FIREBASE_SERVICE_ACCOUNT       the service-account JSON itself (one line), or a path to the file
+//   GOOGLE_APPLICATION_CREDENTIALS path to the service-account JSON file
+// For local development without a Firebase project, set FIRESTORE_EMULATOR_HOST
+// (e.g. 127.0.0.1:8080) and FIREBASE_PROJECT_ID.
+//
+// Collections (all top-level, so only automatic single-field indexes are needed):
+//   users/{id}               username, usernameLower, name, email, passwordHash, createdAt
+//   usernames/{lowercase}    { userId }                     -> enforces unique usernames
+//   sessions/{sha256}        { userId, expiresAt }
+//   funds/{id}               name, code, quota, frequency, startDate, targetDate, createdAt
+//   fundCodes/{lowercase}    { fundId }                     -> enforces unique join codes
+//   memberships/{fund_user}  { fundId, userId, role, joinedAt }
+//   contributions/{id}       { fundId, userId, recordedBy, amount, createdAt }
+//   bans/{fund_user}         { fundId, userId }             -> removed members can't rejoin
+import { cert, getApps, initializeApp, applicationDefault, type App } from "firebase-admin/app";
+import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { existsSync, readFileSync } from "node:fs";
 
-const path = process.env.TARAG_DB || "data/tarag.db";
-if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+function credential() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  if (raw) {
+    const json = raw.startsWith("{") ? raw : readFileSync(raw, "utf8");
+    return cert(JSON.parse(json));
+  }
+  return applicationDefault();
+}
 
-export const db = new Database(path, { create: true, strict: true });
+function init(): App {
+  if (getApps()[0]) return getApps()[0]!;
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    return initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "tarag-local" });
+  }
+  const hasCreds =
+    process.env.FIREBASE_SERVICE_ACCOUNT ||
+    (process.env.GOOGLE_APPLICATION_CREDENTIALS && existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS));
+  if (!hasCreds) {
+    throw new Error(
+      "Firebase isn't configured. Set FIREBASE_SERVICE_ACCOUNT (service-account JSON or path) in .env — see readme.md.",
+    );
+  }
+  return initializeApp({ credential: credential() });
+}
 
-db.exec("PRAGMA journal_mode = WAL;");
-db.exec("PRAGMA foreign_keys = ON;");
+export const db: Firestore = getFirestore(init());
+db.settings({ ignoreUndefinedProperties: true });
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id            INTEGER PRIMARY KEY,
-    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    name          TEXT NOT NULL,
-    email         TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-  );
+export const users = db.collection("users");
+export const usernames = db.collection("usernames");
+export const sessions = db.collection("sessions");
+export const funds = db.collection("funds");
+export const fundCodes = db.collection("fundCodes");
+export const memberships = db.collection("memberships");
+export const contributions = db.collection("contributions");
+export const bans = db.collection("bans");
 
-  -- Only a SHA-256 of each session token is stored, so a leaked database can't be used to sign in.
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL
-  );
+/** Doc id for a (fund, user) pair in `memberships` / `bans`. */
+export const pairId = (fundId: string, userId: string) => `${fundId}_${userId}`;
 
-  CREATE TABLE IF NOT EXISTS funds (
-    id          INTEGER PRIMARY KEY,
-    name        TEXT NOT NULL,
-    code        TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    quota       INTEGER NOT NULL CHECK (quota > 0),
-    frequency   TEXT NOT NULL CHECK (frequency IN ('Weekly', 'Monthly')),
-    start_date  TEXT NOT NULL,
-    target_date TEXT NOT NULL,
-    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS members (
-    fund_id   INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role      TEXT NOT NULL CHECK (role IN ('Owner', 'Admin', 'Treasurer', 'Member')),
-    joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    PRIMARY KEY (fund_id, user_id)
-  );
-
-  -- Contributions stay after a member leaves or is removed: that money was still paid in.
-  CREATE TABLE IF NOT EXISTS contributions (
-    id          INTEGER PRIMARY KEY,
-    fund_id     INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    user_id     INTEGER NOT NULL REFERENCES users(id),
-    recorded_by INTEGER NOT NULL REFERENCES users(id),
-    amount      INTEGER NOT NULL CHECK (amount > 0),
-    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-  );
-  CREATE INDEX IF NOT EXISTS contributions_by_fund ON contributions(fund_id, created_at);
-
-  -- People removed by an Owner/Admin can't rejoin with the same code.
-  CREATE TABLE IF NOT EXISTS fund_bans (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    PRIMARY KEY (fund_id, user_id)
-  );
-`);
+export const nowISO = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
